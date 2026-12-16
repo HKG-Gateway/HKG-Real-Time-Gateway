@@ -406,7 +406,7 @@
     }
     .fids-board-table {
       display: grid;
-      grid-template-columns: max-content max-content;
+      grid-template-columns: max-content max-content max-content;
       row-gap: 4px;
       width: max-content;
       min-width: 100%;
@@ -427,10 +427,18 @@
       white-space: nowrap;
       min-width: max-content;
     }
-    .fids-half-pane.fids-arr-pane {
+    .fids-half-pane.fids-bay-pane {
+      justify-content: center;
       border-left: 1px solid rgba(52, 211, 153, 0.55);
       border-top-left-radius: 9px;
       border-bottom-left-radius: 9px;
+      padding-left: 7px;
+      padding-right: 7px;
+      background: rgba(15, 23, 42, 0.96);
+    }
+    .fids-half-pane.fids-arr-pane {
+      border-left: 2px solid rgba(251, 191, 36, 0.45);
+      padding-left: 8px;
       padding-right: 9px;
     }
     .fids-half-pane.fids-dep-pane {
@@ -439,6 +447,24 @@
       border-top-right-radius: 9px;
       border-bottom-right-radius: 9px;
       padding-left: 9px;
+    }
+    .fids-flap-cell.fids-bay-tile {
+      background: #38bdf8;
+      border-color: #bae6fd;
+      color: #082f49;
+      text-shadow: none;
+    }
+    .fids-flap-cell.fids-arr-code {
+      background: #000000;
+      border-color: rgba(148, 163, 184, 0.72);
+      color: #fde047;
+      text-shadow: none;
+    }
+    .fids-flap-cell.fids-dep-code {
+      background: #e2e8f0;
+      border-color: #f8fafc;
+      color: #0f172a;
+      text-shadow: none;
     }
     .fids-flap-group {
       display: inline-flex;
@@ -473,10 +499,11 @@
       font-size: 10.5px;
     }
     .fids-flap-cell.fids-emerald {
-      background: #10b981;
-      border-color: #6ee7b7;
-      color: #022c22;
+      background: #39ff14;
+      border-color: #bbf7d0;
+      color: #052e16;
       text-shadow: none;
+      box-shadow: 0 0 7px rgba(57, 255, 20, 0.55);
     }
     .fids-flap-cell.fids-amber-status {
       background: #f59e0b;
@@ -800,6 +827,9 @@
         </button>
         <button id="toggle-quality" type="button" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky-600 text-white hover:bg-sky-500 transition" title="切換 3D 畫質模式（高清 2K / 4K 極致 / 電視流暢）">
           ✨ 高清
+        </button>
+        <button id="toggle-sound" type="button" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500 text-slate-950 hover:bg-amber-400 transition" title="開啟/靜音島嶼環境、天氣與飛機起降聲效">
+          🔊 音效
         </button>
         <button id="btn-toggle-theme-menu" type="button" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-900 text-amber-300 border border-amber-400/60 shadow-sm hover:bg-slate-800 transition flex items-center gap-1" title="展開/隱藏節日主題選單">
           <span id="theme-btn-icon">🎃</span>
@@ -5387,14 +5417,24 @@
         clearcoat: 0.40,
         clearcoatRoughness: 0.16
       });
+      // Exact sRGB-matched #3a1e14 texture & identical PBR params to chibiBodyMat so vertical tail fin matches rear fuselage 100% under all lighting
+      const upsBrownCanvas = document.createElement('canvas');
+      upsBrownCanvas.width = 16;
+      upsBrownCanvas.height = 16;
+      const ubCtx = upsBrownCanvas.getContext('2d');
+      ubCtx.fillStyle = '#3a1e14';
+      ubCtx.fillRect(0, 0, 16, 16);
+      const upsBrownTex = new THREE.CanvasTexture(upsBrownCanvas);
+      upsBrownTex.encoding = THREE.sRGBEncoding;
+
       const upsBrownMat = new THREE.MeshPhysicalMaterial({
-        color: 0x3a1e14,
-        emissive: 0x24120c,
-        emissiveIntensity: 0.06,
-        roughness: 0.24,
-        metalness: 0.08,
-        clearcoat: 0.48,
-        clearcoatRoughness: 0.15
+        map: upsBrownTex,
+        emissive: 0x334155,
+        emissiveIntensity: 0.08,
+        roughness: 0.18,
+        metalness: 0.04,
+        clearcoat: 0.45,
+        clearcoatRoughness: 0.14
       });
       const wingGreyMat = new THREE.MeshStandardMaterial({
         color: 0xc4cad0,
@@ -6679,6 +6719,10 @@
       }
       posArr.needsUpdate = true;
       lightningCloudGlow.position.set(strikeX, 60, strikeZ);
+      if (window.HKGIslandAudio) {
+        const thInt = (state.weatherMode === 'black_rain' || state.weatherMode === 'storm') ? 1.15 : 0.88;
+        window.HKGIslandAudio.playThunder(thInt);
+      }
 
       const bArrL = lightningBranchL.geometry.attributes.position;
       const rootLX = posArr.getX(3), rootLY = posArr.getY(3), rootLZ = posArr.getZ(3);
@@ -7351,6 +7395,7 @@
     function applyTimePhase(phaseKey) {
       const cfg = TIME_PHASES[phaseKey] || TIME_PHASES.morning;
       state.currentPhase = cfg.id;
+      if (window.HKGIslandAudio) window.HKGIslandAudio.syncEnvironment();
 
       // Sky background CSS gradient (adapts to selected Festival Theme or Normal Hong Kong time-of-day sky)
       let skyTop = cfg.skyTop;
@@ -7510,7 +7555,7 @@
         _ups747ChibiCache.bodyMat.emissiveIntensity = isNightFloodActive ? 0.68 : 0.08;
         _ups747ChibiCache.nacMat.emissiveIntensity = isNightFloodActive ? 0.64 : 0.06;
         _ups747ChibiCache.wingGreyMat.emissiveIntensity = isNightFloodActive ? 0.45 : 0.05;
-        _ups747ChibiCache.upsBrownMat.emissiveIntensity = isNightFloodActive ? 0.55 : 0.06;
+        _ups747ChibiCache.upsBrownMat.emissiveIntensity = isNightFloodActive ? 0.68 : 0.08;
       }
 
       if (lighthouseBeam) {
@@ -7565,6 +7610,7 @@
 
     function applyWeatherMode(wxMode) {
       state.weatherMode = wxMode;
+      if (window.HKGIslandAudio) window.HKGIslandAudio.syncEnvironment();
       const isRaining = wxMode === 'rain' || wxMode === 'thunder' || wxMode === 'storm' ||
                         wxMode === 'amber_rain' || wxMode === 'red_rain' || wxMode === 'black_rain';
       rainSystem.visible = isRaining;
@@ -9016,6 +9062,11 @@
         slot.mesh.rotation.y = slot.currentYaw;
       }
       slot.mesh.visible = true;
+      if (window.HKGIslandAudio) {
+        if (mode === 'departing') window.HKGIslandAudio.playAircraftTakeoff();
+        else if (mode === 'arriving') window.HKGIslandAudio.playAircraftLanding();
+        else if (mode === 'repositioning') window.HKGIslandAudio.playAircraftTaxi();
+      }
 
       const bayText = flt.parkingBay || (`停機位 ${islandId}`);
       if (mode === 'repositioning') {
@@ -9227,7 +9278,10 @@
       if (hudListEl) {
         const planColumns = Array.isArray(operationPlan?.flights) ? operationPlan.flights : uniqueFlights;
         const headerHtml = `
-          <div class="flex items-center justify-between gap-3 pb-1 mb-0.5 border-b border-red-400/45 text-[10.5px] font-mono font-black text-amber-300 px-1.5 whitespace-nowrap">
+          <div class="flex items-center justify-center pb-1 mb-0.5 border-b border-red-400/45 text-[10.5px] font-mono font-black text-amber-300 px-2 whitespace-nowrap">
+            <span>BAY</span>
+          </div>
+          <div class="flex items-center justify-between gap-3 pb-1 mb-0.5 border-b border-red-400/45 border-l-2 border-l-amber-400/45 text-[10.5px] font-mono font-black text-amber-300 pl-2.5 pr-1.5 whitespace-nowrap">
             <span>🛬 到港 ARRIVALS</span>
             <span class="text-[9.5px] text-amber-200/90">現況 / 時間</span>
           </div>
@@ -9268,26 +9322,30 @@
             }
 
             const isLateArr = (inKey || isOutboundOnlyInPort) ? isHKIAArrivalLaterThanSTA(flt, arrInfo) : false;
-            const arrVariant = arrInfo.hasArrived ? 'fids-emerald' : 'fids-slate-status';
+            const arrVariant = ((inKey || isOutboundOnlyInPort) && arrInfo && arrInfo.statusLabel && arrInfo.statusLabel !== '-') ? 'fids-emerald' : 'fids-slate-status';
             const depVariant = depInfo.hasDeparted
               ? 'fids-red-late'
               : (outKey && effectiveDepLabel && effectiveDepLabel !== '-' ? 'fids-amber-status' : 'fids-slate-status');
 
             const bayRaw = String(flt.parkingBay || flt.islandId || '').trim() || '--';
-            const leftCodeStr = `[${bayRaw}]${inTrim || '--'}`;
+            const leftCodeStr = inTrim || '--';
             const rightCodeStr = outTrim || '--';
             const arrStatusRaw = (inKey || isOutboundOnlyInPort) ? arrInfo.statusLabel : '-';
             const depStatusRaw = outKey ? effectiveDepLabel : '-';
 
-            // Sequential cursor from left to right (0, 1, 2, 3...) so every character in the row flips strictly one after another from left to right!
+            // Sequential cursor from left to right (0, 1, 2, 3...) so BAY -> ARRIVALS -> DEPARTURES flip strictly left to right!
             const cursorRef = { idx: 0 };
-            const leftCodeTiles = renderSplitFlapTilesSeq(leftCodeStr, '', cursorRef, false);
+            const bayTiles = renderSplitFlapTilesSeq(bayRaw, 'fids-bay-tile', cursorRef, false);
+            const leftCodeTiles = renderSplitFlapTilesSeq(leftCodeStr, 'fids-arr-code', cursorRef, false);
             const leftStatusTiles = renderSplitFlapTilesSeq(arrStatusRaw, isLateArr ? 'fids-red-late' : arrVariant, cursorRef, isLateArr);
-            const rightCodeTiles = renderSplitFlapTilesSeq(rightCodeStr, '', cursorRef, false);
+            const rightCodeTiles = renderSplitFlapTilesSeq(rightCodeStr, 'fids-dep-code', cursorRef, false);
             const rightStatusTiles = renderSplitFlapTilesSeq(depStatusRaw, depVariant, cursorRef, false);
 
             return `
               <div class="fids-board-row">
+                <div class="fids-half-pane fids-bay-pane">
+                  ${bayTiles}
+                </div>
                 <div class="fids-half-pane fids-arr-pane">
                   ${leftCodeTiles}
                   ${leftStatusTiles}
@@ -13354,6 +13412,7 @@
     document.getElementById('toggle-pause').addEventListener('click', (e) => {
       state.paused = !state.paused;
       e.currentTarget.textContent = state.paused ? '▶️ 繼續' : '⏸️ 暫停';
+      if (window.HKGIslandAudio) window.HKGIslandAudio.syncEnvironment();
       e.currentTarget.className = state.paused
         ? 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500 text-slate-950 transition'
         : 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 transition';
@@ -14270,6 +14329,7 @@
         e.stopPropagation();
         const chosenTheme = btn.getAttribute('data-festival-theme') || 'normal';
         applyFestivalTheme(chosenTheme);
+        if (window.HKGIslandAudio) window.HKGIslandAudio.playFestivalChime(chosenTheme);
         if (festivalThemePopup) {
           festivalThemePopup.classList.add('hidden');
           festivalThemePopup.classList.remove('flex');
@@ -14332,6 +14392,564 @@
         }
       });
     });
+
+
+    // =========================================================================
+    // 13. PROCEDURAL ISLAND SOUNDSCAPE ENGINE (HKGIslandAudio)
+    //     Syncs Weather, Ocean/Night/Apron Ambience, Lightning Thunder,
+    //     Boeing 747-8F Takeoff/Landing/Taxi & Festival Chimes (Zero External Audio Files)
+    // =========================================================================
+    const HKGIslandAudio = (function createHKGIslandAudio() {
+      const AUDIO_STORAGE_KEY = 'ups_hkg_island_audio_v1';
+      let enabled = true;
+      try {
+        const saved = localStorage.getItem(AUDIO_STORAGE_KEY);
+        if (saved === '0' || saved === 'false') enabled = false;
+      } catch (_) {}
+
+      let ctx = null;
+      let masterGain = null;
+      let compressor = null;
+      let noiseBuffer = null;
+      let brownBuffer = null;
+      let initialized = false;
+      let unlocked = false;
+
+      // Continuous Soundscape Layer Nodes
+      let oceanGain = null, oceanFilter = null;
+      let windGain = null, windFilter = null, howlGain = null, howlFilter = null;
+      let rainHighGain = null, rainMidGain = null;
+      let apronGain = null;
+      let nightPadGain = null, cricketGain = null;
+      let ambientTickTimer = null;
+      let lastThunderTs = 0;
+
+      function createNoiseBuffers(audioCtx) {
+        const sr = audioCtx.sampleRate;
+        const len = sr * 4;
+        const wBuf = audioCtx.createBuffer(2, len, sr);
+        const bBuf = audioCtx.createBuffer(2, len, sr);
+        for (let ch = 0; ch < 2; ch++) {
+          const wData = wBuf.getChannelData(ch);
+          const bData = bBuf.getChannelData(ch);
+          let lastOut = 0;
+          for (let i = 0; i < len; i++) {
+            const white = Math.random() * 2 - 1;
+            wData[i] = white;
+            lastOut = (lastOut + 0.025 * white) / 1.025;
+            bData[i] = Math.max(-1, Math.min(1, lastOut * 3.4));
+          }
+        }
+        return { wBuf, bBuf };
+      }
+
+      function makeLoopSource(buf) {
+        const srcNode = ctx.createBufferSource();
+        srcNode.buffer = buf;
+        srcNode.loop = true;
+        srcNode.start();
+        return srcNode;
+      }
+
+      function ensureInit() {
+        if (initialized) return true;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return false;
+        try {
+          ctx = new AudioCtx();
+          compressor = ctx.createDynamicsCompressor();
+          compressor.threshold.value = -16;
+          compressor.knee.value = 18;
+          compressor.ratio.value = 4;
+          compressor.attack.value = 0.008;
+          compressor.release.value = 0.18;
+
+          masterGain = ctx.createGain();
+          masterGain.gain.value = 0.0001;
+          compressor.connect(masterGain);
+          masterGain.connect(ctx.destination);
+
+          const bufs = createNoiseBuffers(ctx);
+          noiseBuffer = bufs.wBuf;
+          brownBuffer = bufs.bBuf;
+
+          // 1. Lantau Sea Coastal Ocean Waves (LFO-modulated lowpass brown noise)
+          const oceanSrc = makeLoopSource(brownBuffer);
+          oceanFilter = ctx.createBiquadFilter();
+          oceanFilter.type = 'lowpass';
+          oceanFilter.frequency.value = 260;
+          oceanFilter.Q.value = 1.1;
+          const waveLfo = ctx.createOscillator();
+          waveLfo.frequency.value = 0.11;
+          const waveLfoGain = ctx.createGain();
+          waveLfoGain.gain.value = 140;
+          waveLfo.connect(waveLfoGain);
+          waveLfoGain.connect(oceanFilter.frequency);
+          waveLfo.start();
+          oceanGain = ctx.createGain();
+          oceanGain.gain.value = 0.0;
+          oceanSrc.connect(oceanFilter);
+          oceanFilter.connect(oceanGain);
+          oceanGain.connect(compressor);
+
+          // 2. Coastal Wind Breeze + Typhoon Howl Layer
+          const windSrc = makeLoopSource(noiseBuffer);
+          windFilter = ctx.createBiquadFilter();
+          windFilter.type = 'bandpass';
+          windFilter.frequency.value = 460;
+          windFilter.Q.value = 1.8;
+          const windLfo = ctx.createOscillator();
+          windLfo.frequency.value = 0.17;
+          const windLfoGain = ctx.createGain();
+          windLfoGain.gain.value = 150;
+          windLfo.connect(windLfoGain);
+          windLfoGain.connect(windFilter.frequency);
+          windLfo.start();
+          windGain = ctx.createGain();
+          windGain.gain.value = 0.0;
+          windSrc.connect(windFilter);
+          windFilter.connect(windGain);
+          windGain.connect(compressor);
+
+          const howlSrc = makeLoopSource(noiseBuffer);
+          howlFilter = ctx.createBiquadFilter();
+          howlFilter.type = 'bandpass';
+          howlFilter.frequency.value = 620;
+          howlFilter.Q.value = 6.5;
+          const howlLfo = ctx.createOscillator();
+          howlLfo.frequency.value = 0.23;
+          const howlLfoGain = ctx.createGain();
+          howlLfoGain.gain.value = 220;
+          howlLfo.connect(howlLfoGain);
+          howlLfoGain.connect(howlFilter.frequency);
+          howlLfo.start();
+          howlGain = ctx.createGain();
+          howlGain.gain.value = 0.0;
+          howlSrc.connect(howlFilter);
+          howlFilter.connect(howlGain);
+          howlGain.connect(compressor);
+
+          // 3. Dual-Layer Rain Engine (High patter + Mid steady downpour)
+          const rainHSrc = makeLoopSource(noiseBuffer);
+          const rainHFilter = ctx.createBiquadFilter();
+          rainHFilter.type = 'bandpass';
+          rainHFilter.frequency.value = 2950;
+          rainHFilter.Q.value = 0.7;
+          rainHighGain = ctx.createGain();
+          rainHighGain.gain.value = 0.0;
+          rainHSrc.connect(rainHFilter);
+          rainHFilter.connect(rainHighGain);
+          rainHighGain.connect(compressor);
+
+          const rainMSrc = makeLoopSource(brownBuffer);
+          const rainMFilter = ctx.createBiquadFilter();
+          rainMFilter.type = 'bandpass';
+          rainMFilter.frequency.value = 780;
+          rainMFilter.Q.value = 0.55;
+          rainMidGain = ctx.createGain();
+          rainMidGain.gain.value = 0.0;
+          rainMSrc.connect(rainMFilter);
+          rainMFilter.connect(rainMidGain);
+          rainMidGain.connect(compressor);
+
+          // 4. Subtle Chek Lap Kok Apron Distant Ambient Hum
+          const apronSrc = makeLoopSource(brownBuffer);
+          const apronFilter = ctx.createBiquadFilter();
+          apronFilter.type = 'lowpass';
+          apronFilter.frequency.value = 95;
+          apronGain = ctx.createGain();
+          apronGain.gain.value = 0.0;
+          apronSrc.connect(apronFilter);
+          apronFilter.connect(apronGain);
+          apronGain.connect(compressor);
+
+          // 5. Starry Clear Night Tranquil Pad & Coastal Crickets
+          nightPadGain = ctx.createGain();
+          nightPadGain.gain.value = 0.0;
+          [220.0, 329.63, 440.0].forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            osc.type = 'sine';
+            osc.frequency.value = freq;
+            const g = ctx.createGain();
+            g.gain.value = idx === 0 ? 0.012 : 0.007;
+            osc.connect(g);
+            g.connect(nightPadGain);
+            osc.start();
+          });
+          nightPadGain.connect(compressor);
+
+          cricketGain = ctx.createGain();
+          cricketGain.gain.value = 0.0;
+          cricketGain.connect(compressor);
+
+          initialized = true;
+          startAmbientMicroEvents();
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function playCoastalBirdChirp() {
+        if (!unlocked || !enabled || !ctx || state.paused) return;
+        const now = ctx.currentTime;
+        const base = 1850 + Math.random() * 550;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(base, now);
+        osc.frequency.exponentialRampToValueAtTime(base * 1.24, now + 0.09);
+        osc.frequency.exponentialRampToValueAtTime(base * 0.86, now + 0.24);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.016, now + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+        osc.connect(g);
+        g.connect(compressor);
+        osc.start(now);
+        osc.stop(now + 0.30);
+      }
+
+      function playNightCricketPulse() {
+        if (!unlocked || !enabled || !ctx || state.paused) return;
+        const now = ctx.currentTime;
+        for (let k = 0; k < 3; k++) {
+          const t0 = now + k * 0.075;
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = 4150 + (k % 2) * 90;
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.linearRampToValueAtTime(0.0075, t0 + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.055);
+          osc.connect(g);
+          g.connect(cricketGain);
+          osc.start(t0);
+          osc.stop(t0 + 0.06);
+        }
+      }
+
+      function startAmbientMicroEvents() {
+        if (ambientTickTimer) return;
+        ambientTickTimer = setInterval(() => {
+          if (!unlocked || !enabled || !ctx || state.paused) return;
+          const wx = state.weatherMode || 'clear';
+          const isNight = state.currentPhase === 'night';
+          if (wx === 'clear' && isNight && Math.random() < 0.55) {
+            playNightCricketPulse();
+          } else if ((wx === 'clear' || wx === 'cloudy') && !isNight && Math.random() < 0.22) {
+            playCoastalBirdChirp();
+          }
+        }, 3200);
+      }
+
+      function syncEnvironment() {
+        if (!initialized || !ctx) return;
+        const now = ctx.currentTime;
+        const active = enabled && unlocked && !state.paused;
+        masterGain.gain.setTargetAtTime(active ? 0.82 : 0.0001, now, 0.22);
+        if (!active) return;
+
+        const wx = state.weatherMode || 'clear';
+        const isNight = state.currentPhase === 'night';
+
+        let rainH = 0.0, rainM = 0.0, wind = 0.04, howl = 0.0, ocean = 0.13, apron = 0.055;
+        if (wx === 'cloudy') {
+          wind = 0.085; ocean = 0.17;
+        } else if (wx === 'rain') {
+          rainH = 0.14; rainM = 0.15; wind = 0.10; ocean = 0.19;
+        } else if (wx === 'amber_rain') {
+          rainH = 0.22; rainM = 0.24; wind = 0.15; howl = 0.015; ocean = 0.22;
+        } else if (wx === 'red_rain') {
+          rainH = 0.30; rainM = 0.34; wind = 0.22; howl = 0.035; ocean = 0.26;
+        } else if (wx === 'black_rain') {
+          rainH = 0.38; rainM = 0.44; wind = 0.28; howl = 0.06; ocean = 0.30;
+        } else if (wx === 'thunder') {
+          rainH = 0.24; rainM = 0.26; wind = 0.18; howl = 0.03; ocean = 0.24;
+        } else if (wx === 'storm') {
+          rainH = 0.32; rainM = 0.36; wind = 0.34; howl = 0.095; ocean = 0.34;
+        }
+
+        const isClearStarryNight = isNight && wx === 'clear';
+        oceanGain.gain.setTargetAtTime(ocean, now, 0.55);
+        windGain.gain.setTargetAtTime(wind, now, 0.50);
+        howlGain.gain.setTargetAtTime(howl, now, 0.55);
+        rainHighGain.gain.setTargetAtTime(rainH, now, 0.45);
+        rainMidGain.gain.setTargetAtTime(rainM, now, 0.45);
+        apronGain.gain.setTargetAtTime(isClearStarryNight ? 0.032 : apron, now, 0.6);
+        nightPadGain.gain.setTargetAtTime(isClearStarryNight ? 0.65 : 0.0, now, 0.9);
+        cricketGain.gain.setTargetAtTime(isClearStarryNight ? 0.9 : 0.0, now, 0.7);
+      }
+
+      // Thunderclap synced to triggerLightningStrike()
+      function playThunder(intensity = 1.0) {
+        if (!unlocked || !enabled || !ctx || state.paused) return;
+        const nowMs = Date.now();
+        if (nowMs - lastThunderTs < 1100) return;
+        lastThunderTs = nowMs;
+
+        const delay = 0.07 + Math.random() * 0.16;
+        const t0 = ctx.currentTime + delay;
+        const dur = 2.8 + Math.random() * 1.4;
+
+        // Sharp initial crack
+        const crackSrc = ctx.createBufferSource();
+        crackSrc.buffer = noiseBuffer;
+        const crackFilter = ctx.createBiquadFilter();
+        crackFilter.type = 'bandpass';
+        crackFilter.frequency.setValueAtTime(1100, t0);
+        crackFilter.frequency.exponentialRampToValueAtTime(140, t0 + 0.42);
+        const crackGain = ctx.createGain();
+        crackGain.gain.setValueAtTime(0.0001, t0);
+        crackGain.gain.linearRampToValueAtTime(0.32 * intensity, t0 + 0.02);
+        crackGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.48);
+        crackSrc.connect(crackFilter);
+        crackFilter.connect(crackGain);
+        crackGain.connect(compressor);
+        crackSrc.start(t0);
+        crackSrc.stop(t0 + 0.52);
+
+        // Deep rolling sub-bass thunder tail
+        const rumbleSrc = ctx.createBufferSource();
+        rumbleSrc.buffer = brownBuffer;
+        const rumbleFilter = ctx.createBiquadFilter();
+        rumbleFilter.type = 'lowpass';
+        rumbleFilter.frequency.setValueAtTime(180, t0);
+        rumbleFilter.frequency.exponentialRampToValueAtTime(42, t0 + dur);
+        const rumbleGain = ctx.createGain();
+        rumbleGain.gain.setValueAtTime(0.0001, t0);
+        rumbleGain.gain.linearRampToValueAtTime(0.56 * intensity, t0 + 0.14);
+        rumbleGain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        rumbleSrc.connect(rumbleFilter);
+        rumbleFilter.connect(rumbleGain);
+        rumbleGain.connect(compressor);
+        rumbleSrc.start(t0);
+        rumbleSrc.stop(t0 + dur + 0.08);
+      }
+
+      // Boeing 747-8F GEnx-2B67 Takeoff Roar & Spool-Up
+      function playAircraftTakeoff() {
+        if (!unlocked || !enabled || !ctx || state.paused) return;
+        const t0 = ctx.currentTime;
+        const dur = 5.4;
+
+        // Turbine N1 spool-up whine
+        const spoolOsc = ctx.createOscillator();
+        spoolOsc.type = 'sawtooth';
+        spoolOsc.frequency.setValueAtTime(210, t0);
+        spoolOsc.frequency.exponentialRampToValueAtTime(760, t0 + 2.6);
+        spoolOsc.frequency.exponentialRampToValueAtTime(520, t0 + dur);
+        const spoolFilter = ctx.createBiquadFilter();
+        spoolFilter.type = 'bandpass';
+        spoolFilter.frequency.setValueAtTime(520, t0);
+        spoolFilter.frequency.exponentialRampToValueAtTime(1450, t0 + 2.5);
+        spoolFilter.Q.value = 3.2;
+        const spoolGain = ctx.createGain();
+        spoolGain.gain.setValueAtTime(0.0001, t0);
+        spoolGain.gain.linearRampToValueAtTime(0.055, t0 + 1.8);
+        spoolGain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        spoolOsc.connect(spoolFilter);
+        spoolFilter.connect(spoolGain);
+        spoolGain.connect(compressor);
+        spoolOsc.start(t0);
+        spoolOsc.stop(t0 + dur + 0.05);
+
+        // Deep 4-engine jet exhaust roar with climb-out Doppler rolloff
+        const roarSrc = ctx.createBufferSource();
+        roarSrc.buffer = brownBuffer;
+        const roarFilter = ctx.createBiquadFilter();
+        roarFilter.type = 'lowpass';
+        roarFilter.frequency.setValueAtTime(160, t0);
+        roarFilter.frequency.exponentialRampToValueAtTime(920, t0 + 2.4);
+        roarFilter.frequency.exponentialRampToValueAtTime(240, t0 + dur);
+        const roarGain = ctx.createGain();
+        roarGain.gain.setValueAtTime(0.0001, t0);
+        roarGain.gain.linearRampToValueAtTime(0.36, t0 + 1.7);
+        roarGain.gain.linearRampToValueAtTime(0.30, t0 + 3.2);
+        roarGain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        roarSrc.connect(roarFilter);
+        roarFilter.connect(roarGain);
+        roarGain.connect(compressor);
+        roarSrc.start(t0);
+        roarSrc.stop(t0 + dur + 0.08);
+      }
+
+      // Boeing 747-8F Final Approach, Touchdown Chirp & Thrust Reversers
+      function playAircraftLanding() {
+        if (!unlocked || !enabled || !ctx || state.paused) return;
+        const t0 = ctx.currentTime;
+
+        // Approach high-bypass Doppler descent
+        const appOsc = ctx.createOscillator();
+        appOsc.type = 'triangle';
+        appOsc.frequency.setValueAtTime(640, t0);
+        appOsc.frequency.exponentialRampToValueAtTime(250, t0 + 2.2);
+        const appGain = ctx.createGain();
+        appGain.gain.setValueAtTime(0.0001, t0);
+        appGain.gain.linearRampToValueAtTime(0.032, t0 + 0.6);
+        appGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.3);
+        appOsc.connect(appGain);
+        appGain.connect(compressor);
+        appOsc.start(t0);
+        appOsc.stop(t0 + 2.4);
+
+        // Brief rubber-on-runway touchdown chirp at t0 + 1.45s
+        const tTouch = t0 + 1.45;
+        const chirpOsc = ctx.createOscillator();
+        chirpOsc.type = 'sine';
+        chirpOsc.frequency.setValueAtTime(1380, tTouch);
+        chirpOsc.frequency.exponentialRampToValueAtTime(760, tTouch + 0.14);
+        const chirpGain = ctx.createGain();
+        chirpGain.gain.setValueAtTime(0.0001, tTouch);
+        chirpGain.gain.linearRampToValueAtTime(0.042, tTouch + 0.02);
+        chirpGain.gain.exponentialRampToValueAtTime(0.0001, tTouch + 0.16);
+        chirpOsc.connect(chirpGain);
+        chirpGain.connect(compressor);
+        chirpOsc.start(tTouch);
+        chirpOsc.stop(tTouch + 0.18);
+
+        // Thrust reverser swell & taxi spool-down
+        const revStart = tTouch + 0.12;
+        const revDur = 2.7;
+        const revSrc = ctx.createBufferSource();
+        revSrc.buffer = noiseBuffer;
+        const revFilter = ctx.createBiquadFilter();
+        revFilter.type = 'bandpass';
+        revFilter.frequency.setValueAtTime(420, revStart);
+        revFilter.frequency.exponentialRampToValueAtTime(190, revStart + revDur);
+        revFilter.Q.value = 0.85;
+        const revGain = ctx.createGain();
+        revGain.gain.setValueAtTime(0.0001, revStart);
+        revGain.gain.linearRampToValueAtTime(0.24, revStart + 0.35);
+        revGain.gain.exponentialRampToValueAtTime(0.0001, revStart + revDur);
+        revSrc.connect(revFilter);
+        revFilter.connect(revGain);
+        revGain.connect(compressor);
+        revSrc.start(revStart);
+        revSrc.stop(revStart + revDur + 0.06);
+      }
+
+      // Gentle Bay-to-Bay Taxi / Repositioning Hum
+      function playAircraftTaxi() {
+        if (!unlocked || !enabled || !ctx || state.paused) return;
+        const t0 = ctx.currentTime;
+        const dur = 2.2;
+        const taxiSrc = ctx.createBufferSource();
+        taxiSrc.buffer = brownBuffer;
+        const taxiFilter = ctx.createBiquadFilter();
+        taxiFilter.type = 'lowpass';
+        taxiFilter.frequency.value = 210;
+        const taxiGain = ctx.createGain();
+        taxiGain.gain.setValueAtTime(0.0001, t0);
+        taxiGain.gain.linearRampToValueAtTime(0.14, t0 + 0.45);
+        taxiGain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        taxiSrc.connect(taxiFilter);
+        taxiFilter.connect(taxiGain);
+        taxiGain.connect(compressor);
+        taxiSrc.start(t0);
+        taxiSrc.stop(t0 + dur + 0.05);
+      }
+
+      // Subtle Theme-Matched Festival Signature Chime
+      function playFestivalChime(themeKey) {
+        if (!unlocked || !enabled || !ctx || state.paused) return;
+        const palettes = {
+          christmas: [523.25, 659.25, 783.99, 1046.5],
+          cny:       [523.25, 587.33, 659.25, 783.99],
+          newyear:   [440.0, 554.37, 659.25, 880.0],
+          halloween: [311.13, 293.66, 261.63, 246.94],
+          easter:    [587.33, 739.99, 880.0, 1174.66],
+          normal:    [440.0, 554.37, 659.25]
+        };
+        const notes = palettes[themeKey] || palettes.normal;
+        const t0 = ctx.currentTime;
+        notes.forEach((freq, idx) => {
+          const st = t0 + idx * 0.085;
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = themeKey === 'halloween' ? 'triangle' : 'sine';
+          osc.frequency.value = freq;
+          g.gain.setValueAtTime(0.0001, st);
+          g.gain.linearRampToValueAtTime(0.045, st + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, st + 0.55);
+          osc.connect(g);
+          g.connect(compressor);
+          osc.start(st);
+          osc.stop(st + 0.58);
+        });
+      }
+
+      function syncSoundBtn() {
+        const sBtn = document.getElementById('toggle-sound');
+        if (!sBtn) return;
+        if (enabled) {
+          sBtn.textContent = unlocked ? '🔊 音效' : '🔊 待啟動';
+          sBtn.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500 text-slate-950 hover:bg-amber-400 transition';
+          sBtn.title = unlocked ? '目前：島嶼聲效開啟（點擊靜音）' : '點擊畫面任意處或此按鈕啟動島嶼聲效';
+        } else {
+          sBtn.textContent = '🔇 靜音';
+          sBtn.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+          sBtn.title = '目前：已靜音（點擊開啟島嶼聲效）';
+        }
+      }
+
+      function unlockAndResume() {
+        if (!enabled) return;
+        if (!ensureInit()) return;
+        if (ctx.state === 'suspended') {
+          ctx.resume().then(() => {
+            unlocked = true;
+            syncSoundBtn();
+            syncEnvironment();
+          }).catch(() => {});
+        } else {
+          unlocked = true;
+          syncSoundBtn();
+          syncEnvironment();
+        }
+      }
+
+      function toggle() {
+        enabled = !enabled;
+        try { localStorage.setItem(AUDIO_STORAGE_KEY, enabled ? '1' : '0'); } catch (_) {}
+        if (enabled) {
+          unlockAndResume();
+        } else {
+          syncSoundBtn();
+          syncEnvironment();
+        }
+      }
+
+      // Bind toolbar button & seamless first-interaction unlock
+      const sBtn = document.getElementById('toggle-sound');
+      if (sBtn) {
+        sBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (enabled && !unlocked) {
+            unlockAndResume();
+          } else {
+            toggle();
+          }
+        });
+      }
+      syncSoundBtn();
+
+      ['pointerdown', 'touchstart', 'keydown'].forEach((evName) => {
+        window.addEventListener(evName, () => {
+          if (enabled && !unlocked) unlockAndResume();
+        }, { passive: true });
+      });
+
+      return {
+        syncEnvironment,
+        playThunder,
+        playAircraftTakeoff,
+        playAircraftLanding,
+        playAircraftTaxi,
+        playFestivalChime,
+        toggle
+      };
+    })();
+    window.HKGIslandAudio = HKGIslandAudio;
 
     // Initialize everything immediately when DOM is ready (and re-sync HUD scale on window load)
     let _appInitCompleted = false;
