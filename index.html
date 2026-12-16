@@ -34,14 +34,6 @@
       -webkit-backface-visibility: hidden;
       will-change: transform;
     }
-    #bg-canvas-container {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      z-index: 1;
-      pointer-events: none;
-    }
     #rear-bulletin-layer {
       position: absolute;
       inset: 0;
@@ -58,6 +50,12 @@
       height: 100%;
       z-index: 5;
       cursor: grab;
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    #canvas-container canvas {
+      touch-action: none;
     }
     #canvas-container:active {
       cursor: grabbing;
@@ -101,19 +99,6 @@
       font-size: 12.5px;
       text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
       box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2), 0 0 0 1.5px rgba(255, 181, 0, 0.75);
-    }
-    .island-tag .hex-badge {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 24px;
-      height: 19px;
-      border-radius: 4px;
-      border: 1.5px solid #fde047;
-      font-size: 10px;
-      font-weight: 800;
-      color: #fff;
-      flex-shrink: 0;
     }
     .font-mono, .font-serif {
       font-family: 'Fredoka', 'Nunito', 'M PLUS Rounded 1c', 'Noto Sans TC', sans-serif !important;
@@ -276,18 +261,6 @@
       color: #b45309 !important;
       font-weight: 900;
     }
-    .island-tag .ups-badge {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      padding: 2px 6px;
-      border-radius: 5px;
-      background: rgba(255, 181, 0, 0.85);
-      color: #2b1711;
-      font-size: 10px;
-      font-weight: 900;
-      letter-spacing: 0.03em;
-    }
     .speech-bubble {
       --bubble-scale: 1;
       position: absolute;
@@ -449,10 +422,11 @@
       padding-left: 9px;
     }
     .fids-flap-cell.fids-bay-tile {
-      background: #38bdf8;
-      border-color: #bae6fd;
-      color: #082f49;
+      background: #eeff00;
+      border-color: #fef9c3;
+      color: #000000;
       text-shadow: none;
+      box-shadow: 0 0 7px rgba(238, 255, 0, 0.55);
     }
     .fids-flap-cell.fids-arr-code {
       background: #000000;
@@ -642,31 +616,6 @@
       text-shadow: none;
       background: rgba(251, 191, 36, 0.92);
     }
-    .crew-board {
-      position: absolute;
-      transform: translate(-50%, -105%);
-      pointer-events: auto;
-      cursor: pointer;
-      background: rgba(15, 23, 42, 0.16);
-      color: #ffffff;
-      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
-      border: 1.5px solid rgba(56, 189, 248, 0.75);
-      border-radius: 10px;
-      padding: 5px 8px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-      font-size: 10px;
-      line-height: 1.3;
-      min-width: 155px;
-      z-index: 25;
-    }
-    #weather-canvas-container {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-      z-index: 4;
-    }
     #flash-overlay {
       position: absolute;
       inset: 0;
@@ -681,7 +630,6 @@
 <body class="relative select-none overflow-hidden">
 
   <!-- Background Ocean & Shore 3D Layer (behind Bulletin Board) -->
-  <div id="bg-canvas-container"></div>
 
   <!-- Rear Bulletin Board Layer (strictly behind 3D UPS Building, Dynamic Island & Weather Animations) -->
   <div id="rear-bulletin-layer"></div>
@@ -696,13 +644,12 @@
   <div id="labels-layer"></div>
 
   <!-- Foreground 3D Weather Animation Layer (Clouds, Rain, Lightning, Sun/Moon, Stars cover the rear Bulletin Board) -->
-  <div id="weather-canvas-container"></div>
 
   <!-- TOP-LEFT STACK: (1) SPLIT-FLAP FLIGHT BOARD AT TOP-LEFT + (2) SERVICEABLE BREAKDOWN BUBBLE DIRECTLY BELOW IT -->
   <div id="top-left-hud-stack" class="fixed top-3 left-3 z-30 flex flex-col gap-2.5 w-max min-w-[420px]" style="transform-origin: top left;">
     <!-- Card 1 (Top-Left): Airport Split-Flap Flight Information Board (Left: Arrivals 到港 | Right: Departures 離港) -->
     <div id="top-left-flight-card" class="glass-card rounded-2xl px-3 py-2.5 w-max min-w-full">
-      <a href="https://www.hongkongairport.com/tc/flights/arrivals/cargo.page" id="hud-fr24-tick" class="hidden" aria-hidden="true"></a>
+      <a href="https://urldefense.com/v3/__https://www.hongkongairport.com/tc/flights/arrivals/cargo.page__;!!AQegZw!aSOBr7Mo-SIaOaeudD6gc0CV9hoj2s2tIEEnl74Ty_7oDLGfEtgJb7VlBe3kYnPoBv-nBwe_b-QOCyRczcKLBELm5g$" id="hud-fr24-tick" class="hidden" aria-hidden="true"> [hongkongairport.com]</a>
       <div id="hud-fr24-mini-list" class="fids-board-table text-[10px] max-h-[265px] overflow-y-auto overflow-x-hidden custom-scroll"></div>
     </div>
 
@@ -915,9 +862,9 @@
           <button data-chart-ele="hum" class="chart-ele-btn px-3 py-1 rounded-lg text-slate-600 hover:text-slate-900">相對濕度 (%)</button>
           <button data-chart-ele="wind" class="chart-ele-btn px-3 py-1 rounded-lg text-slate-600 hover:text-slate-900">風速 (km/h)</button>
         </div>
-        <a href="https://www.hko.gov.hk/tc/wxinfo/awsgis/regional_portal.html?loc=hka&ele=Temperature&show=chart" target="_blank" rel="noopener noreferrer" class="text-xs font-bold text-sky-600 hover:text-sky-800 underline">
+        <a href="https://urldefense.com/v3/__https://www.hko.gov.hk/tc/wxinfo/awsgis/regional_portal.html?loc=hka&amp;ele=Temperature&amp;show=chart__;!!AQegZw!aSOBr7Mo-SIaOaeudD6gc0CV9hoj2s2tIEEnl74Ty_7oDLGfEtgJb7VlBe3kYnPoBv-nBwe_b-QOCyRczcIPAU-b_g$" target="_blank" rel="noopener noreferrer" class="text-xs font-bold text-sky-600 hover:text-sky-800 underline">
           開啟香港天文台赤鱲角分區網頁 ↗
-        </a>
+         [hko.gov.hk]</a>
       </div>
 
       <div class="mt-3 bg-slate-50 rounded-2xl p-3 border border-slate-200/80">
@@ -1013,13 +960,13 @@
           <button id="btn-download-synced-html" type="button" class="hidden" style="display:none !important;" aria-hidden="true">💾 下載含最新編排 HTML</button>
           <span id="excel-upload-status" class="hidden px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300"></span>
           <button id="btn-add-flight-col" class="hidden" style="display:none !important;" aria-hidden="true">＋ 新增航班欄</button>
-          <a href="https://www.hongkongairport.com/tc/flights/arrivals/cargo.page" target="_blank" rel="noopener noreferrer" id="fr24-sync-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/60 text-amber-900 font-bold text-[11px] hover:bg-amber-500/25 transition" title="香港國際機場貨機抵港航班 (5X)">
+          <a href="https://urldefense.com/v3/__https://www.hongkongairport.com/tc/flights/arrivals/cargo.page__;!!AQegZw!aSOBr7Mo-SIaOaeudD6gc0CV9hoj2s2tIEEnl74Ty_7oDLGfEtgJb7VlBe3kYnPoBv-nBwe_b-QOCyRczcKLBELm5g$" target="_blank" rel="noopener noreferrer" id="fr24-sync-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/60 text-amber-900 font-bold text-[11px] hover:bg-amber-500/25 transition" title="香港國際機場貨機抵港航班 (5X)">
             <span class="w-2 h-2 rounded-full bg-emerald-500 live-dot"></span>
             <span id="fr24-sync-text">HKIA 貨機抵港/離港 (5X) 自動同步 · 1s</span>
-          </a>
-          <a href="https://www.hongkongairport.com/tc/flights/departures/cargo.page" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-400/60 text-sky-900 font-bold text-[11px] hover:bg-sky-500/25 transition" title="香港國際機場貨機離港航班 (5X)">
+           [hongkongairport.com]</a>
+          <a href="https://urldefense.com/v3/__https://www.hongkongairport.com/tc/flights/departures/cargo.page__;!!AQegZw!aSOBr7Mo-SIaOaeudD6gc0CV9hoj2s2tIEEnl74Ty_7oDLGfEtgJb7VlBe3kYnPoBv-nBwe_b-QOCyRczcJRAJv-CA$" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-400/60 text-sky-900 font-bold text-[11px] hover:bg-sky-500/25 transition" title="香港國際機場貨機離港航班 (5X)">
             🛫 離港貨機網頁 ↗
-          </a>
+           [hongkongairport.com]</a>
           <span class="inline-flex items-center gap-1 ml-1"><span class="w-2.5 h-2.5 rounded-sm bg-[#efe8d8] border border-slate-400 inline-block"></span>固定職位欄</span>
           <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500 inline-block"></span>FOD 重點檢查欄</span>
         </div>
@@ -1530,9 +1477,7 @@
     // =========================================================================
     // 3. THREE.JS 3D SCENE SETUP
     // =========================================================================
-    const bgContainer = document.getElementById('bg-canvas-container');
     const container = document.getElementById('canvas-container');
-    const weatherContainer = document.getElementById('weather-canvas-container');
 
     const scene = new THREE.Scene();
     scene.fog = new THREE.FogExp2(0x8fd2dc, 0.00085);
@@ -2469,7 +2414,6 @@
     const islandMeshesMap = new Map();
     const clickableMeshes = [];
     const windowMaterials = [];
-    const lampLights = [];
     const lampBulbs = [];
     const swayingTrees = [];
     const movingAgents = [];
@@ -2479,7 +2423,6 @@
     let upsDrone = null;
 
     // Shared materials
-    const creamTopMat = new THREE.MeshStandardMaterial({ color: 0xf5efe6, roughness: 0.65 });
     const darkHullMat = new THREE.MeshStandardMaterial({ color: 0x263238, roughness: 0.8 });
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.85 });
 
@@ -2511,7 +2454,6 @@
 
     let upsGatewayWorkersGroup = null;
     const gatewayPermanentWorkers = [];
-    const activeLoadingWorkerItems = [];
     const islandLoadingCrewMap = new Map();
 
     // Factory: Build an interactive 3D Chibi Ground Staff / Warehouse Worker with articulated limbs & work prop
@@ -8205,8 +8147,6 @@
     let isFetchingFR24 = false;
     let lastHKIANetworkFetchTs = 0;
 
-    const HKIA_ARRIVALS_PAGE_URL = 'https://www.hongkongairport.com/tc/flights/arrivals/cargo.page';
-    const HKIA_DEPARTURES_PAGE_URL = 'https://www.hongkongairport.com/tc/flights/departures/cargo.page';
 
     // IATA Airport Code -> Traditional Chinese City Name Mapping (matching HKIA official Chinese display)
     const HKIA_IATA_TO_ZH = {
@@ -12390,8 +12330,13 @@
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     let pointerDownPos = { x: 0, y: 0 };
+    let isTouchPinching = false;
+    let prevPinchDist = 0;
+    let prevPinchMid = { x: 0, y: 0 };
+    let pinchCooldownUntil = 0;
 
     container.addEventListener('pointerdown', (e) => {
+      if (isTouchPinching) return;
       pointerDownPos = { x: e.clientX, y: e.clientY };
       if (state.viewLocked) {
         camCtrl.isDragging = false;
@@ -12403,7 +12348,7 @@
     });
 
     window.addEventListener('pointermove', (e) => {
-      if (!camCtrl.isDragging || state.viewLocked) return;
+      if (isTouchPinching || !camCtrl.isDragging || state.viewLocked) return;
       const dx = e.clientX - camCtrl.prevMouse.x;
       const dy = e.clientY - camCtrl.prevMouse.y;
       camCtrl.prevMouse = { x: e.clientX, y: e.clientY };
@@ -12421,6 +12366,7 @@
     window.addEventListener('pointerup', (e) => {
       const wasDragging = camCtrl.isDragging;
       camCtrl.isDragging = false;
+      if (isTouchPinching || Date.now() < pinchCooldownUntil) return;
       if (!wasDragging && !state.viewLocked) return;
       const moveDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
       if (moveDist < 6 && e.target === renderer.domElement) {
@@ -12447,6 +12393,55 @@
       if (state.viewLocked) return;
       camCtrl.desiredSpherical.radius = Math.max(24, Math.min(900, camCtrl.desiredSpherical.radius + e.deltaY * 0.05));
     }, { passive: false });
+
+    // Mobile & iPad Two-Finger Pinch-to-Zoom on 3D Dynamic Island ONLY (keeps HUD boards & toolbars fixed size)
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach((gEv) => {
+      container.addEventListener(gEv, (e) => { e.preventDefault(); }, { passive: false });
+    });
+
+    container.addEventListener('touchstart', (e) => {
+      if (e.touches.length >= 2) {
+        e.preventDefault();
+        isTouchPinching = true;
+        camCtrl.isDragging = false;
+        const t0 = e.touches[0], t1 = e.touches[1];
+        prevPinchDist = Math.max(1, Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY));
+        prevPinchMid = { x: (t0.clientX + t1.clientX) * 0.5, y: (t0.clientY + t1.clientY) * 0.5 };
+      }
+    }, { passive: false });
+
+    container.addEventListener('touchmove', (e) => {
+      if (e.touches.length >= 2) {
+        e.preventDefault();
+        isTouchPinching = true;
+        camCtrl.isDragging = false;
+        const t0 = e.touches[0], t1 = e.touches[1];
+        const curDist = Math.max(1, Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY));
+        const curMid = { x: (t0.clientX + t1.clientX) * 0.5, y: (t0.clientY + t1.clientY) * 0.5 };
+        if (!state.viewLocked && prevPinchDist > 1) {
+          const ratio = prevPinchDist / curDist;
+          camCtrl.desiredSpherical.radius = Math.max(24, Math.min(900, camCtrl.desiredSpherical.radius * ratio));
+          const midDx = curMid.x - prevPinchMid.x;
+          const midDy = curMid.y - prevPinchMid.y;
+          const panScale = camCtrl.spherical.radius * 0.0011;
+          camCtrl.desiredTarget.x -= midDx * panScale;
+          camCtrl.desiredTarget.z -= midDy * panScale;
+        }
+        prevPinchDist = curDist;
+        prevPinchMid = curMid;
+      }
+    }, { passive: false });
+
+    function endTouchPinch(e) {
+      if (isTouchPinching && e.touches.length < 2) {
+        isTouchPinching = false;
+        prevPinchDist = 0;
+        camCtrl.isDragging = false;
+        pinchCooldownUntil = Date.now() + 200;
+      }
+    }
+    container.addEventListener('touchend', endTouchPinch, { passive: true });
+    container.addEventListener('touchcancel', endTouchPinch, { passive: true });
 
     // Camera view preset buttons & View Lock toggle
     document.getElementById('btn-cam-panorama').addEventListener('click', () => {
