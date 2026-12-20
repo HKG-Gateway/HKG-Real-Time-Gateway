@@ -11033,6 +11033,10 @@
       if (incomingFp === lastSyncedPlanFingerprint && !forceRenderInputs) {
         return false;
       }
+      // Reject stale older cloud snapshots so an old retained message never overwrites a fresh Excel/ULD upload
+      if (!forceRenderInputs && incomingTs > 0 && lastAppliedPlanTimestamp > 0 && incomingTs < lastAppliedPlanTimestamp) {
+        return false;
+      }
       // Do not let an older retained message overwrite a newer local edit made in the last 3 seconds
       if (!forceRenderInputs && (Date.now() - lastLocalPushWallTime < 3000)) {
         return false;
@@ -11193,11 +11197,15 @@
           ws.onmessage = (evt) => {
             if (!(evt.data instanceof ArrayBuffer)) return;
             const u8 = new Uint8Array(evt.data);
-            // 0x20 = CONNACK -> Subscribe immediately to the topic!
+            // 0x20 = CONNACK -> Subscribe immediately & flush any queued first-upload payload!
             if (u8.length >= 2 && (u8[0] & 0xf0) === 0x20) {
               clientObj.connected = true;
               try {
                 ws.send(buildMqttSubscribePacket(topic));
+                if (window._pendingCloudPushPayload && ws.readyState === WebSocket.OPEN) {
+                  const flushPkt = buildMqttPublishRetainPacket(topic, JSON.stringify(window._pendingCloudPushPayload));
+                  ws.send(flushPkt);
+                }
               } catch (e) {}
               const tStr = new Date().toLocaleTimeString('zh-HK', { hour12: false });
               updateCloudSyncBadge(`即時連線中 (${tStr})`, 'ok');
@@ -11206,7 +11214,7 @@
               // and we haven't received a newer cloud state after 1.2s, publish our saved local state so other devices get it!
               setTimeout(() => {
                 if (!receivedAnyCloudState && computePlanFingerprint(operationPlan) !== DEFAULT_PLAN_FINGERPRINT) {
-                  publishToMqttBrokers(packOperationPlanCompact(operationPlan));
+                  publishToMqttBrokers(packOperationPlanCompact(operationPlan, lastAppliedPlanTimestamp || Date.now()));
                 }
               }, 1200);
             }
@@ -11231,6 +11239,13 @@
 
           ws.onclose = () => {
             clientObj.connected = false;
+            if (!window._mqttReconnectTimer) {
+              window._mqttReconnectTimer = setTimeout(() => {
+                window._mqttReconnectTimer = null;
+                const anyUp = activeMqttClients.some(c => c.connected && c.ws && c.ws.readyState === WebSocket.OPEN);
+                if (!anyUp) connectAllMqttBrokers();
+              }, 4000);
+            }
           };
         } catch (e) {}
       });
@@ -11255,41 +11270,75 @@
     async function pushOperationPlanToCloud(immediate = false) {
       if (isApplyingRemoteCloudPlan) return;
       const doPush = async () => {
-        const nowTs = Date.now();
+        cloudPushDebounceTimer = null;
+        const nowTs = Math.max(Date.now(), (lastAppliedPlanTimestamp || 0) + 1);
         const packed = packOperationPlanCompact(operationPlan, nowTs);
+        lastAppliedPlanTimestamp = nowTs;
         lastSyncedPlanFingerprint = computePlanFingerprint(operationPlan);
         lastLocalPushWallTime = nowTs;
         receivedAnyCloudState = true;
+        window._pendingCloudPushPayload = packed;
+        try {
+          localStorage.setItem('ups_hka_op_updated_at_v8', String(nowTs));
+        } catch (e) {}
         updateCloudSyncBadge('雲端同步中...', 'syncing');
 
-        // 1. Instant WebSocket MQTT Retain Publish (<50ms across all connected devices!)
-        const mqttSent = publishToMqttBrokers(packed);
+        // 1. Instant WebSocket MQTT Retain Publish (auto-reconnect & flush on CONNACK if sockets dropped)
+        let mqttSent = publishToMqttBrokers(packed);
+        if (mqttSent === 0) {
+          connectAllMqttBrokers();
+        }
+        // Clear pending flush buffer after 10s once brokers have settled
+        if (window._pendingFlushClearTimer) clearTimeout(window._pendingFlushClearTimer);
+        window._pendingFlushClearTimer = setTimeout(() => {
+          if (window._pendingCloudPushPayload && window._pendingCloudPushPayload.t === nowTs) {
+            window._pendingCloudPushPayload = null;
+          }
+        }, 10000);
 
-        // 2. Parallel HTTP POST to ntfy.sh (CORS Simple Request, <1.2KB body)
+        // 2. Parallel HTTP POST to ntfy.sh with 1 automatic retry on transient failure
         const topic = getSanitizedCloudTopic(cloudSyncChannel);
         const bodyStr = JSON.stringify(packed);
+        const postToNtfy = async () => {
+          try {
+            const resp = await fetch(`https://ntfy.sh/${topic}`, {
+              method: 'POST',
+              body: bodyStr
+            });
+            return !!(resp && resp.ok);
+          } catch (e) {
+            return false;
+          }
+        };
+        let ntfyOk = false;
         try {
-          const resp = await fetch(`https://ntfy.sh/${topic}`, {
-            method: 'POST',
-            body: bodyStr
-          });
-          if (resp.ok || mqttSent > 0) {
-            const tStr = new Date().toLocaleTimeString('zh-HK', { hour12: false });
-            updateCloudSyncBadge(`已雲端同步 (${tStr})`, 'ok');
-          } else {
-            updateCloudSyncBadge('雲端重試中...', 'error');
-          }
+          ntfyOk = await postToNtfy();
         } catch (err) {
-          if (mqttSent > 0) {
-            const tStr = new Date().toLocaleTimeString('zh-HK', { hour12: false });
-            updateCloudSyncBadge(`已雲端同步 (${tStr})`, 'ok');
-          } else {
-            updateCloudSyncBadge('本機已存 (檢查網路)', 'error');
+          ntfyOk = false;
+        }
+        if (!ntfyOk) {
+          await new Promise(r => setTimeout(r, 1200));
+          try {
+            if (lastAppliedPlanTimestamp === nowTs) {
+              ntfyOk = await postToNtfy();
+            }
+          } catch (err2) {}
+          if (mqttSent === 0) {
+            mqttSent = publishToMqttBrokers(packed);
           }
+        }
+        if (ntfyOk || mqttSent > 0) {
+          const tStr = new Date().toLocaleTimeString('zh-HK', { hour12: false });
+          updateCloudSyncBadge(`已雲端同步 (${tStr})`, 'ok');
+        } else {
+          updateCloudSyncBadge('雲端重試中...', 'error');
         }
       };
 
-      if (cloudPushDebounceTimer) clearTimeout(cloudPushDebounceTimer);
+      if (cloudPushDebounceTimer) {
+        clearTimeout(cloudPushDebounceTimer);
+        cloudPushDebounceTimer = null;
+      }
       if (immediate) {
         await doPush();
       } else {
@@ -11316,6 +11365,10 @@
     async function pullLatestOperationPlanFromCloud(showFeedback = false) {
       if (!showFeedback && (cloudPushDebounceTimer || (Date.now() - lastLocalPushWallTime < 2000))) {
         return;
+      }
+      // Self-heal dropped MQTT WebSockets on backgrounded/woken devices
+      if (!activeMqttClients.some(c => c.connected && c.ws && c.ws.readyState === WebSocket.OPEN)) {
+        connectAllMqttBrokers();
       }
       if (showFeedback) {
         updateCloudSyncBadge('正在同步...', 'syncing');
